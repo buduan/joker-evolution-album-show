@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>立体画廊 · Canvas 横向循环倾斜卡片</title>
+    <meta
+      name="description"
+      content="基于 HTML5 Canvas 渲染的纯黑背景立体画廊：圆角正方形拟物卡片、边缘泛白亮光与灰白渐变质感、紧密层叠阴影、悬停减速回正并优雅避让。"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="stage" class="stage" aria-label="Canvas 横向循环立体画廊">
+      <canvas id="gallery-canvas"></canvas>
+
+      <!-- Minimal hovering artwork title caption (hidden when nothing hovered) -->
+      <div id="caption" class="caption" aria-live="polite">
+        <span id="caption-index" class="caption__index">01</span>
+        <span class="caption__divider" aria-hidden="true"></span>
+        <span id="caption-title" class="caption__title"></span>
+      </div>
+
+      <!-- Subtle floating settings toggle & minimalist control drawer -->
+      <button
+        id="controls-toggle"
+        class="controls-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="controls-panel"
+        title="调整画面参数或导入自定义图片"
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <line x1="3" y1="5.5" x2="17" y2="5.5" />
+          <circle cx="7" cy="5.5" r="2" fill="#000" />
+          <line x1="3" y1="10" x2="17" y2="10" />
+          <circle cx="13" cy="10" r="2" fill="#000" />
+          <line x1="3" y1="14.5" x2="17" y2="14.5" />
+          <circle cx="8.5" cy="14.5" r="2" fill="#000" />
+        </svg>
+      </button>
+
+      <aside id="controls-panel" class="controls-panel" hidden>
+        <div class="controls-panel__header">
+          <span class="controls-panel__heading">画廊参数</span>
+          <button id="controls-reset" class="controls-panel__reset" type="button">重置</button>
+        </div>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>透视倾角</span>
+            <output id="val-tilt">56°</output>
+          </div>
+          <input id="ctrl-tilt" type="range" min="25" max="68" step="1" value="56" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>重叠比例</span>
+            <output id="val-overlap">16%</output>
+          </div>
+          <input id="ctrl-overlap" type="range" min="5" max="32" step="1" value="16" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>整体微倾</span>
+            <output id="val-roll">2.5°</output>
+          </div>
+          <input id="ctrl-roll" type="range" min="-6" max="6" step="0.5" value="2.5" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>滚动速度</span>
+            <output id="val-speed">52</output>
+          </div>
+          <input id="ctrl-speed" type="range" min="0" max="160" step="2" value="52" />
+        </label>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>悬停间距</span>
+            <output id="val-gap">1.00×</output>
+          </div>
+          <input id="ctrl-gap" type="range" min="0.5" max="1.8" step="0.05" value="1" />
+        </label>
+
+        <div class="controls-panel__footer">
+          <label class="upload-btn" for="ctrl-upload">
+            <span>替换为本地图片</span>
+            <input id="ctrl-upload" type="file" accept="image/*" multiple hidden />
+          </label>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
