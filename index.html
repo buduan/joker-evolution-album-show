@@ -3,16 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>立体画廊 · Canvas 横向循环倾斜卡片</title>
+    <title>万兽之王 · 《意外》演唱会大屏画廊</title>
     <meta
       name="description"
-      content="基于 HTML5 Canvas 渲染的纯黑背景立体画廊：圆角正方形拟物卡片、边缘泛白亮光与灰白渐变质感、紧密层叠阴影、悬停减速回正并优雅避让。"
+      content="Vibe Coding 薛之谦「万兽之王」演唱会《意外》屏幕视觉：纯 HTML5 Canvas 立体圆角画廊、舞台光束、漫天金箔礼花与体育场星海氛围。"
     />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="stage" class="stage" aria-label="Canvas 横向循环立体画廊">
+    <main id="stage" class="stage" aria-label="万兽之王演唱会大屏画廊">
       <canvas id="gallery-canvas"></canvas>
+
+      <!-- Understated editorial concert stage mark -->
+      <header class="stage-mark" aria-hidden="true">
+        <span class="stage-mark__tour">JOKER XUE · 万兽之王</span>
+        <span class="stage-mark__song">《意外》 STAGE VISUAL</span>
+      </header>
 
       <!-- Minimal hovering artwork title caption (hidden when nothing hovered) -->
       <div id="caption" class="caption" aria-live="polite">
@@ -42,9 +48,17 @@
 
       <aside id="controls-panel" class="controls-panel" hidden>
         <div class="controls-panel__header">
-          <span class="controls-panel__heading">画廊参数</span>
+          <span class="controls-panel__heading">舞台参数</span>
           <button id="controls-reset" class="controls-panel__reset" type="button">重置</button>
         </div>
+
+        <label class="control-row">
+          <div class="control-row__meta">
+            <span>现场氛围</span>
+            <output id="val-atmosphere">100%</output>
+          </div>
+          <input id="ctrl-atmosphere" type="range" min="0" max="150" step="5" value="100" />
+        </label>
 
         <label class="control-row">
           <div class="control-row__meta">

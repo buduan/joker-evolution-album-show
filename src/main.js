@@ -1,3 +1,5 @@
+import { ConcertAtmosphere } from './atmosphere.js';
+
 // ---------------------------------------------------------------------------
 // Curated 12-piece square gallery catalog
 // ---------------------------------------------------------------------------
@@ -20,6 +22,7 @@ const ARTWORKS = [
 // Gallery parameters (tuned to match reference proportions & rim aesthetic)
 // ---------------------------------------------------------------------------
 const DEFAULTS = {
+  atmosphere: 100,      // Concert stadium lighting, confetti & crowd sea intensity (%)
   tiltDeg: 56,          // Steep leftward perspective tilt around vertical axis
   overlapPercent: 16,   // Compact overlap onto the previous card
   rollDeg: 2.5,         // Subtle 2.5° overall Y-axis inclination
@@ -34,10 +37,17 @@ const DEFAULTS = {
 const config = { ...DEFAULTS };
 
 // ---------------------------------------------------------------------------
-// DOM references
+// DOM references & offscreen card compositing layer
 // ---------------------------------------------------------------------------
 const canvas = document.getElementById('gallery-canvas');
 const ctx = canvas.getContext('2d', { alpha: false });
+
+// Transparent offscreen layer so inter-card shadows clip cleanly via source-atop
+// without ever smudging the glowing stadium spotlights behind the floating row.
+const cardsLayer = document.createElement('canvas');
+const cardsCtx = cardsLayer.getContext('2d');
+
+const atmosphere = new ConcertAtmosphere();
 
 const captionEl = document.getElementById('caption');
 const captionIndexEl = document.getElementById('caption-index');
@@ -46,12 +56,14 @@ const captionTitleEl = document.getElementById('caption-title');
 const controlsToggle = document.getElementById('controls-toggle');
 const controlsPanel = document.getElementById('controls-panel');
 const controlsReset = document.getElementById('controls-reset');
+const ctrlAtmosphere = document.getElementById('ctrl-atmosphere');
 const ctrlTilt = document.getElementById('ctrl-tilt');
 const ctrlOverlap = document.getElementById('ctrl-overlap');
 const ctrlRoll = document.getElementById('ctrl-roll');
 const ctrlSpeed = document.getElementById('ctrl-speed');
 const ctrlGap = document.getElementById('ctrl-gap');
 const ctrlUpload = document.getElementById('ctrl-upload');
+const valAtmosphere = document.getElementById('val-atmosphere');
 const valTilt = document.getElementById('val-tilt');
 const valOverlap = document.getElementById('val-overlap');
 const valRoll = document.getElementById('val-roll');
@@ -66,20 +78,30 @@ let viewH = window.innerHeight;
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
 let cardSize = 370;
 
+function getStageCenterY() {
+  return viewH * 0.485;
+}
+
 function updateViewport() {
   viewW = window.innerWidth;
   viewH = window.innerHeight;
   dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  canvas.width = Math.round(viewW * dpr);
-  canvas.height = Math.round(viewH * dpr);
+  const pxW = Math.round(viewW * dpr);
+  const pxH = Math.round(viewH * dpr);
+
+  canvas.width = pxW;
+  canvas.height = pxH;
   canvas.style.width = `${viewW}px`;
   canvas.style.height = `${viewH}px`;
 
+  cardsLayer.width = pxW;
+  cardsLayer.height = pxH;
+
   // Square side scales gracefully with viewport height & width
-  const byHeight = viewH * 0.44;
+  const byHeight = viewH * 0.425;
   const byWidth = viewW * 0.34;
-  cardSize = Math.round(Math.max(210, Math.min(byHeight, byWidth, 420)));
+  cardSize = Math.round(Math.max(210, Math.min(byHeight, byWidth, 410)));
 }
 
 window.addEventListener('resize', updateViewport);
@@ -334,9 +356,9 @@ function computeHoverPartingPx(dx) {
 }
 
 // ---------------------------------------------------------------------------
-// Rendering a Single Skeuomorphic Canvas Card
+// Rendering a Single Skeuomorphic Canvas Card onto transparent offscreen layer
 // ---------------------------------------------------------------------------
-function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
+function drawCard(targetCtx, card, cy, leftNeighborHover, rightNeighborHover) {
   const size = cardSize * card.currentScale;
   const theta = card.currentTiltRad;
   const roll = card.currentRollRad;
@@ -350,25 +372,27 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
 
   const facePath = createProjectedRoundedRectPath(size, theta, config.cornerRatio, 0);
 
-  ctx.save();
-  ctx.translate(card.drawX, cy);
-  ctx.rotate(roll);
+  targetCtx.save();
+  targetCtx.translate(card.drawX, cy);
+  targetCtx.rotate(roll);
 
   // -------------------------------------------------------------------------
-  // 1. Inter-Card Soft Cast Shadow onto the previous (left) card
-  //    On pure #000000 canvas, black drop shadow only darkens the card behind it
-  //    and fades cleanly to 0 when either this card or its left neighbor is hovered.
+  // 1. Inter-Card Soft Cast Shadow onto the previous (left) card ONLY
+  //    Using source-atop on the transparent cardsLayer clips the drop shadow
+  //    exclusively onto existing pixels of prior cards, leaving stadium beams
+  //    and haze behind the floating card row completely pristine.
   // -------------------------------------------------------------------------
   const castShadowAlpha = (1 - h) * (1 - leftNeighborHover);
   if (castShadowAlpha > 0.01) {
-    ctx.save();
-    ctx.shadowColor = `rgba(0, 0, 0, ${(0.92 * castShadowAlpha).toFixed(3)})`;
-    ctx.shadowBlur = Math.max(22, size * 0.095);
-    ctx.shadowOffsetX = -Math.max(14, size * 0.056);
-    ctx.shadowOffsetY = Math.max(3, size * 0.012);
-    ctx.fillStyle = '#000000';
-    ctx.fill(facePath);
-    ctx.restore();
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'source-atop';
+    targetCtx.shadowColor = `rgba(0, 0, 0, ${(0.92 * castShadowAlpha).toFixed(3)})`;
+    targetCtx.shadowBlur = Math.max(22, size * 0.095);
+    targetCtx.shadowOffsetX = -Math.max(14, size * 0.056);
+    targetCtx.shadowOffsetY = Math.max(3, size * 0.012);
+    targetCtx.fillStyle = '#000000';
+    targetCtx.fill(facePath);
+    targetCtx.restore();
   }
 
   // -------------------------------------------------------------------------
@@ -376,22 +400,22 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
   //    (No white border, no full-edge white glow — only top-left & bottom-left
   //     corners gently catch light and diffuse toward the center.)
   // -------------------------------------------------------------------------
-  ctx.save();
-  ctx.clip(facePath);
+  targetCtx.save();
+  targetCtx.clip(facePath);
 
   // Dark backing while texture streams in
-  ctx.fillStyle = '#111216';
-  ctx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
+  targetCtx.fillStyle = '#111216';
+  targetCtx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
 
   if (card.loaded && card.buffer) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawPerspectiveTexture(ctx, card.buffer, size, theta);
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
+    drawPerspectiveTexture(targetCtx, card.buffer, size, theta);
   }
 
   // 2a. Subtle skeuomorphic grey-white surface gradient for tactile depth (restrained, no overall glare)
   const sheenStrength = 1 - h * 0.65;
-  const surfaceSheen = ctx.createLinearGradient(
+  const surfaceSheen = targetCtx.createLinearGradient(
     bounds.leftX,
     -bounds.leftHalfH * 0.25,
     bounds.rightX,
@@ -401,8 +425,8 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
   surfaceSheen.addColorStop(0.32, `rgba(220, 226, 234, ${(0.04 * sheenStrength).toFixed(3)})`);
   surfaceSheen.addColorStop(0.68, 'rgba(210, 216, 224, 0.0)');
   surfaceSheen.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-  ctx.fillStyle = surfaceSheen;
-  ctx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
+  targetCtx.fillStyle = surfaceSheen;
+  targetCtx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
 
   // 2b. Two-corner light + corner-diffused edge highlight (top-left & bottom-left)
   //     Brightest right on the two rounded corner apexes, diffusing smoothly toward
@@ -422,7 +446,7 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
       const { x: cxCorner, y: cyCorner } = leftCorners[c];
 
       // Soft atmospheric surface diffusion spreading from each corner toward the middle
-      const diffuseGrad = ctx.createRadialGradient(
+      const diffuseGrad = targetCtx.createRadialGradient(
         cxCorner,
         cyCorner,
         0,
@@ -434,12 +458,12 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
       diffuseGrad.addColorStop(0.22, `rgba(242, 245, 250, ${(0.11 * cornerAlpha).toFixed(3)})`);
       diffuseGrad.addColorStop(0.54, `rgba(226, 232, 240, ${(0.03 * cornerAlpha).toFixed(3)})`);
       diffuseGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-      ctx.fillStyle = diffuseGrad;
-      ctx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
+      targetCtx.fillStyle = diffuseGrad;
+      targetCtx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
 
       // Corner-focused edge stroke: brightest right at the two rounded corner apexes,
       // tapering smoothly toward the middle and fading completely to 0 (no continuous border)
-      const edgeGrad = ctx.createRadialGradient(
+      const edgeGrad = targetCtx.createRadialGradient(
         cxCorner,
         cyCorner,
         0,
@@ -453,19 +477,19 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
       edgeGrad.addColorStop(0.66, `rgba(224, 230, 240, ${(0.045 * cornerAlpha).toFixed(3)})`);
       edgeGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
 
-      ctx.save();
-      ctx.lineWidth = 3.0; // Clipped inside facePath => clean 1.5px inner chamfer highlight
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = edgeGrad;
-      ctx.stroke(facePath);
-      ctx.restore();
+      targetCtx.save();
+      targetCtx.lineWidth = 3.0; // Clipped inside facePath => clean 1.5px inner chamfer highlight
+      targetCtx.lineJoin = 'round';
+      targetCtx.strokeStyle = edgeGrad;
+      targetCtx.stroke(facePath);
+      targetCtx.restore();
     }
   }
 
   // 2c. Right-side tucked ambient occlusion shadow (darkens gracefully behind next card)
   const occlusionAlpha = (1 - h) * (1 - rightNeighborHover);
   if (occlusionAlpha > 0.01) {
-    const rightShade = ctx.createLinearGradient(
+    const rightShade = targetCtx.createLinearGradient(
       bounds.leftX + bounds.width * 0.42,
       0,
       bounds.rightX,
@@ -475,12 +499,12 @@ function drawCard(card, cy, leftNeighborHover, rightNeighborHover) {
     rightShade.addColorStop(0.48, `rgba(0, 0, 0, ${(0.24 * occlusionAlpha).toFixed(3)})`);
     rightShade.addColorStop(0.82, `rgba(0, 0, 0, ${(0.56 * occlusionAlpha).toFixed(3)})`);
     rightShade.addColorStop(1.0, `rgba(0, 0, 0, ${(0.78 * occlusionAlpha).toFixed(3)})`);
-    ctx.fillStyle = rightShade;
-    ctx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
+    targetCtx.fillStyle = rightShade;
+    targetCtx.fillRect(bounds.leftX - 4, -bounds.leftHalfH - 4, bounds.width + 8, bounds.leftHalfH * 2 + 8);
   }
 
-  ctx.restore(); // end clip
-  ctx.restore();
+  targetCtx.restore(); // end clip
+  targetCtx.restore();
 }
 
 // ---------------------------------------------------------------------------
@@ -510,7 +534,7 @@ function updateHoverDetection(sortedCards) {
     const curr = cards[hoveredIndex];
     const paddedQuad = computeHitQuad(
       curr.drawX,
-      viewH / 2,
+      getStageCenterY(),
       cardSize * curr.currentScale,
       curr.currentTiltRad,
       curr.currentRollRad,
@@ -588,6 +612,9 @@ window.addEventListener(
 // Minimal Collapsible Settings Drawer
 // ---------------------------------------------------------------------------
 function syncControlLabels() {
+  ctrlAtmosphere.value = config.atmosphere;
+  valAtmosphere.textContent = `${config.atmosphere}%`;
+
   ctrlTilt.value = config.tiltDeg;
   valTilt.textContent = `${config.tiltDeg}°`;
 
@@ -608,6 +635,11 @@ controlsToggle.addEventListener('click', () => {
   const isOpen = !controlsPanel.hidden;
   controlsPanel.hidden = isOpen;
   controlsToggle.setAttribute('aria-expanded', String(!isOpen));
+});
+
+ctrlAtmosphere.addEventListener('input', () => {
+  config.atmosphere = Number(ctrlAtmosphere.value);
+  syncControlLabels();
 });
 
 ctrlTilt.addEventListener('input', () => {
@@ -662,8 +694,10 @@ syncControlLabels();
 // ---------------------------------------------------------------------------
 let scrollOffset = 0;
 let currentSpeed = config.baseSpeed;
+let hoverDimFactor = 0;
 let lastCaptionIndex = null;
 let lastTime = performance.now();
+const startTime = lastTime;
 
 // Seed initial positions so frame 1 is already settled with zero pop-in
 {
@@ -671,12 +705,13 @@ let lastTime = performance.now();
   const trackLen0 = cards.length * dx0;
   const tiltRad0 = (config.tiltDeg * Math.PI) / 180;
   const rollRad0 = (config.rollDeg * Math.PI) / 180;
+  const cy0 = getStageCenterY();
   cards.forEach((card, i) => {
     card.baseX = wrapValue(i * dx0 - scrollOffset, trackLen0);
     card.drawX = viewW / 2 + card.baseX;
     card.currentTiltRad = tiltRad0;
     card.currentRollRad = rollRad0;
-    card.hitQuad = computeHitQuad(card.drawX, viewH / 2, cardSize, tiltRad0, rollRad0);
+    card.hitQuad = computeHitQuad(card.drawX, cy0, cardSize, tiltRad0, rollRad0);
   });
 }
 
@@ -685,13 +720,14 @@ function render(now) {
 
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
+  const timeSec = (now - startTime) / 1000;
 
   const tiltRad = (config.tiltDeg * Math.PI) / 180;
   const rollRad = (config.rollDeg * Math.PI) / 180;
   const dx = getSpacingPx();
   const trackLength = cards.length * dx;
   const centerX = viewW / 2;
-  const centerY = viewH / 2;
+  const centerY = getStageCenterY();
 
   // 1. Update hover detection using cards sorted left-to-right (painter's order)
   const painterOrderPrev = [...cards].sort((a, b) => a.drawX - b.drawX);
@@ -718,10 +754,16 @@ function render(now) {
   const speedDamp = 1 - Math.exp(-(isHovering ? 6.8 : 3.4) * dt);
   currentSpeed += (targetSpeed - currentSpeed) * speedDamp;
 
+  const dimDamp = 1 - Math.exp(-4.5 * dt);
+  hoverDimFactor += ((isHovering ? 1 : 0) - hoverDimFactor) * dimDamp;
+
   const wheelStep = wheelImpulse * (1 - Math.exp(-9 * dt));
   wheelImpulse -= wheelStep;
 
   scrollOffset += currentSpeed * dt + wheelStep;
+
+  // Update drifting concert confetti particles
+  atmosphere.update(dt, viewH);
 
   // 3. Compute wrapped base positions & exact hover parting offsets
   const prevBaseXs = cards.map((c) => c.baseX);
@@ -795,15 +837,18 @@ function render(now) {
     );
   }
 
-  // 5. Render pure black canvas & paint all cards strictly left-to-right
-  //    (Hovered card is painted last so during opening transition it rises cleanly in front)
+  // 5. Render Concert Stadium Atmosphere Background Layer
+  const atmosphereIntensity = config.atmosphere / 100;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, viewW, viewH);
+  atmosphere.drawBackground(ctx, viewW, viewH, timeSec, atmosphereIntensity, hoverDimFactor);
+
+  // 6. Render Album Cards onto Transparent Offscreen Layer (clean source-atop shadows)
+  cardsCtx.setTransform(1, 0, 0, 1, 0, 0);
+  cardsCtx.clearRect(0, 0, cardsLayer.width, cardsLayer.height);
+  cardsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const sorted = [...cards].sort((a, b) => a.drawX - b.drawX);
 
-  // Build quick neighbor hoverFactor lookup in left-to-right order
   const neighborHoverMap = new Map();
   for (let idx = 0; idx < sorted.length; idx++) {
     const leftC = idx > 0 ? sorted[idx - 1] : null;
@@ -822,13 +867,24 @@ function render(now) {
       continue;
     }
     const nb = neighborHoverMap.get(card.index);
-    drawCard(card, centerY, nb.leftHover, nb.rightHover);
+    drawCard(cardsCtx, card, centerY, nb.leftHover, nb.rightHover);
   }
 
   if (topCard) {
     const nb = neighborHoverMap.get(topCard.index);
-    drawCard(topCard, centerY, nb.leftHover, nb.rightHover);
+    drawCard(cardsCtx, topCard, centerY, nb.leftHover, nb.rightHover);
   }
+
+  // Composite crisp floating album row onto concert stadium canvas
+  ctx.drawImage(cardsLayer, 0, 0, viewW, viewH);
+
+  // 7. Sparse Foreground Drifting Golden Confetti (softly avoids hovered card center)
+  let hoveredBounds = null;
+  if (topCard && topCard.hoverFactor > 0.15) {
+    const half = 0.5 * cardSize * topCard.currentScale;
+    hoveredBounds = { cx: topCard.drawX, cy: centerY, halfW: half, halfH: half };
+  }
+  atmosphere.drawForeground(ctx, viewW, viewH, timeSec, atmosphereIntensity, hoveredBounds);
 }
 
 requestAnimationFrame(render);
