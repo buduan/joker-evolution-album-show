@@ -146,16 +146,17 @@ export class ConcertAtmosphere {
       };
     });
 
-    // Overhead curved stadium truss multi-color LED pins
-    this.rigPins = Array.from({ length: 56 }, (_, i) => {
-      const t = i / 55;
+    // Dense overhead stadium truss multi-color LED beads with sparse accent halos
+    const pinCount = 180;
+    this.rigPins = Array.from({ length: pinCount }, (_, i) => {
+      const t = i / (pinCount - 1);
       const colorIdx = Math.floor(t * (RIG_COLORS.length - 1));
       return {
         t,
         phase: rand() * Math.PI * 2,
         freq: 0.6 + rand() * 1.4,
         color: RIG_COLORS[colorIdx],
-        bright: i % 5 === 0,
+        bright: i % 26 === 13, // ~7 subtle accent halos across the full bar
       };
     });
   }
@@ -332,18 +333,18 @@ export class ConcertAtmosphere {
     }
 
     // Soft outer neon haze along straight overhead truss bar
-    ctx.lineWidth = 8.0;
-    ctx.globalAlpha = 0.24;
+    ctx.lineWidth = 6.0;
+    ctx.globalAlpha = 0.20;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
     // Crisp multi-color straight LED bar core
-    ctx.lineWidth = 2.1;
-    ctx.globalAlpha = 1.0;
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.92;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
-    // Individual multi-color truss pin-lights riding the horizontally flowing spectrum
+    // Dense multi-color LED beads riding the horizontally flowing spectrum
     for (let i = 0; i < this.rigPins.length; i++) {
       const pin = this.rigPins[i];
       const t = pin.t;
@@ -351,20 +352,35 @@ export class ConcertAtmosphere {
       const y = rigY;
 
       const edgeFade = Math.pow(Math.sin(t * Math.PI), 0.7);
-      const pulse = 0.78 + 0.22 * Math.sin(timeSec * pin.freq + pin.phase);
-      const a = edgeFade * pulse * eff * (pin.bright ? 0.88 : 0.48);
+      const pulse = 0.80 + 0.20 * Math.sin(timeSec * pin.freq + pin.phase);
+      const a = edgeFade * pulse * eff * (pin.bright ? 0.82 : 0.62);
       if (a <= 0.01) continue;
 
       const [r, g, b] = sampleSpectrumColor(t);
-      const glowR = pin.bright ? 15 : 7;
-      const gRad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
-      gRad.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.95).toFixed(3)})`);
-      gRad.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${(a * 0.76).toFixed(3)})`);
-      gRad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
-      ctx.fillStyle = gRad;
-      ctx.beginPath();
-      ctx.arc(x, y, glowR, 0, Math.PI * 2);
-      ctx.fill();
+
+      // Subtle smaller accent halo on sparse bright nodes (~7 across the full bar)
+      if (pin.bright) {
+        const haloR = 10.5;
+        const gHalo = ctx.createRadialGradient(x, y, 0, x, y, haloR);
+        gHalo.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.92).toFixed(3)})`);
+        gHalo.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${(a * 0.65).toFixed(3)})`);
+        gHalo.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
+        ctx.fillStyle = gHalo;
+        ctx.beginPath();
+        ctx.arc(x, y, haloR, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Tight, crisp individual LED bead glow
+        const beadR = 3.4;
+        const gBead = ctx.createRadialGradient(x, y, 0, x, y, beadR);
+        gBead.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.95).toFixed(3)})`);
+        gBead.addColorStop(0.38, `rgba(${r}, ${g}, ${b}, ${(a * 0.72).toFixed(3)})`);
+        gBead.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
+        ctx.fillStyle = gBead;
+        ctx.beginPath();
+        ctx.arc(x, y, beadR, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
