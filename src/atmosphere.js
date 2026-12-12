@@ -56,50 +56,9 @@ const RIG_COLORS = [
   PALETTE.cyan,
 ];
 
-function createVolumetricBeamSprite(r, g, b) {
-  const w = 160;
-  const h = 256;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const sctx = c.getContext('2d');
-  const img = sctx.createImageData(w, h);
-  const data = img.data;
-
-  for (let py = 0; py < h; py++) {
-    const v = py / (h - 1);
-    const entry = Math.min(1, v / 0.055);
-    const axial = entry * Math.pow(1 - v, 1.42);
-    const halfW = 0.045 + 0.42 * v;
-
-    for (let px = 0; px < w; px++) {
-      const dx = (px / (w - 1) - 0.5) * 2;
-      const norm = dx / halfW;
-      const transverse = Math.exp(-2.8 * norm * norm);
-      const a = Math.max(0, Math.min(1, axial * transverse));
-      const idx = (py * w + px) * 4;
-      data[idx] = r;
-      data[idx + 1] = g;
-      data[idx + 2] = b;
-      data[idx + 3] = Math.round(a * 255);
-    }
-  }
-  sctx.putImageData(img, 0, 0);
-  return c;
-}
-
 export class ConcertAtmosphere {
   constructor() {
     const rand = createSeededRandom(7170828);
-
-    // Pre-baked 5-color Gaussian volumetric beam sprites (zero hard polygon edges)
-    this.beamSprites = {
-      amber: createVolumetricBeamSprite(...PALETTE.amber),
-      cyan: createVolumetricBeamSprite(...PALETTE.cyan),
-      pink: createVolumetricBeamSprite(...PALETTE.pink),
-      purple: createVolumetricBeamSprite(...PALETTE.purple),
-      white: createVolumetricBeamSprite(...PALETTE.white),
-    };
 
     // Background tumbling metallic confetti & shimmering concert stardust
     this.bgConfetti = Array.from({ length: 155 }, () => {
@@ -294,21 +253,18 @@ export class ConcertAtmosphere {
       [1.0, 'rgba(0, 0, 0, 0)'],
     ]);
 
-    // 3. Soft 5-color sweeping overhead Gaussian volumetric spotlight cones
-    this._drawVolumetricBeams(ctx, viewW, viewH, timeSec, eff);
-
-    // 4. Overhead curved multi-color LED stadium canopy & starburst lamps
+    // 3. Overhead straight multi-color flowing LED stadium bar
     this._drawOverheadRig(ctx, viewW, viewH, timeSec, eff);
 
-    // 5. Lower stage luminous horizon & crisscrossing colorful concert laser rays
+    // 4. Lower stage luminous horizon glow
     this._drawStageFloorAndRays(ctx, viewW, viewH, timeSec, eff);
 
-    // 6. Vivid 5-color stadium audience light-stick sea along the bottom edge
+    // 5. Vivid 5-color stadium audience light-stick sea along the bottom edge
     this._drawCrowdLightSea(ctx, viewW, viewH, timeSec, eff);
 
     ctx.restore();
 
-    // 7. Background drifting shimmering confetti & stardust
+    // 6. Background drifting shimmering confetti & stardust
     this._drawConfetti(ctx, this.bgConfetti, viewW, viewH, timeSec, eff, null);
   }
 
@@ -327,89 +283,6 @@ export class ConcertAtmosphere {
     }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, viewW, viewH);
-  }
-
-  _drawVolumetricBeams(ctx, viewW, viewH, timeSec, eff) {
-    const beams = [
-      {
-        ox: viewW * 0.18,
-        oy: viewH * 0.088,
-        baseAngle: 0.24,
-        sway: 0.032,
-        speed: 0.21,
-        width: viewW * 0.23,
-        len: viewH * 0.88,
-        sprite: this.beamSprites.cyan,
-        alpha: 0.16,
-      },
-      {
-        ox: viewW * 0.34,
-        oy: viewH * 0.105,
-        baseAngle: 0.13,
-        sway: 0.028,
-        speed: 0.24,
-        width: viewW * 0.23,
-        len: viewH * 0.86,
-        sprite: this.beamSprites.pink,
-        alpha: 0.15,
-      },
-      {
-        ox: viewW * 0.45,
-        oy: viewH * 0.115,
-        baseAngle: 0.04,
-        sway: 0.03,
-        speed: 0.19,
-        width: viewW * 0.25,
-        len: viewH * 0.90,
-        sprite: this.beamSprites.purple,
-        alpha: 0.17,
-      },
-      {
-        ox: viewW * 0.54,
-        oy: viewH * 0.128,
-        baseAngle: -0.07,
-        sway: 0.026,
-        speed: 0.23,
-        width: viewW * 0.22,
-        len: viewH * 0.88,
-        sprite: this.beamSprites.white,
-        alpha: 0.15,
-      },
-      {
-        ox: viewW * 0.66,
-        oy: viewH * 0.108,
-        baseAngle: 0.12,
-        sway: 0.03,
-        speed: 0.27,
-        width: viewW * 0.28,
-        len: viewH * 0.92,
-        sprite: this.beamSprites.amber,
-        alpha: 0.22,
-      },
-      {
-        ox: viewW * 0.84,
-        oy: viewH * 0.092,
-        baseAngle: -0.23,
-        sway: 0.03,
-        speed: 0.22,
-        width: viewW * 0.22,
-        len: viewH * 0.86,
-        sprite: this.beamSprites.cyan,
-        alpha: 0.15,
-      },
-    ];
-
-    for (let i = 0; i < beams.length; i++) {
-      const b = beams[i];
-      const tilt = b.baseAngle + Math.sin(timeSec * b.speed + i * 1.7) * b.sway;
-
-      ctx.save();
-      ctx.translate(b.ox, b.oy);
-      ctx.rotate(tilt);
-      ctx.globalAlpha = Math.min(1, b.alpha * eff);
-      ctx.drawImage(b.sprite, -b.width * 0.5, -14, b.width, b.len);
-      ctx.restore();
-    }
   }
 
   _drawOverheadRig(ctx, viewW, viewH, timeSec, eff) {
@@ -492,49 +365,6 @@ export class ConcertAtmosphere {
       ctx.beginPath();
       ctx.arc(x, y, glowR, 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    // Overhead hero spotlights (橙黄主灯、纯白主灯 + 青蓝/粉/紫副灯) with subtle starburst flares
-    const heroSpots = [
-      { x: viewW * 0.66, y: viewH * 0.108, r: 48, flare: 72, color: PALETTE.amber, alpha: 0.66 },
-      { x: viewW * 0.54, y: viewH * 0.128, r: 34, flare: 48, color: PALETTE.white, alpha: 0.48 },
-      { x: viewW * 0.34, y: viewH * 0.106, r: 24, flare: 28, color: PALETTE.pink, alpha: 0.42 },
-      { x: viewW * 0.45, y: viewH * 0.116, r: 24, flare: 0, color: PALETTE.purple, alpha: 0.38 },
-      { x: viewW * 0.18, y: viewH * 0.09, r: 24, flare: 26, color: PALETTE.cyan, alpha: 0.40 },
-      { x: viewW * 0.84, y: viewH * 0.094, r: 22, flare: 24, color: PALETTE.cyan, alpha: 0.36 },
-      { x: viewW * 0.60, y: viewH * 0.132, r: 17, flare: 0, color: PALETTE.amber, alpha: 0.34 },
-      { x: viewW * 0.72, y: viewH * 0.128, r: 16, flare: 0, color: PALETTE.pink, alpha: 0.30 },
-    ];
-
-    for (let i = 0; i < heroSpots.length; i++) {
-      const s = heroSpots[i];
-      const [r, g, b] = s.color;
-      const gSpot = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-      gSpot.addColorStop(0.0, `rgba(255, 255, 252, ${(s.alpha * eff).toFixed(3)})`);
-      gSpot.addColorStop(0.24, `rgba(${r}, ${g}, ${b}, ${(s.alpha * 0.62 * eff).toFixed(3)})`);
-      gSpot.addColorStop(0.58, `rgba(${r}, ${g}, ${b}, ${(s.alpha * 0.18 * eff).toFixed(3)})`);
-      gSpot.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
-      ctx.fillStyle = gSpot;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (s.flare > 0) {
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        for (let k = 0; k < 3; k++) {
-          ctx.save();
-          ctx.rotate((k * Math.PI) / 3 + 0.18);
-          const fGrad = ctx.createLinearGradient(-s.flare, 0, s.flare, 0);
-          fGrad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0)`);
-          fGrad.addColorStop(0.5, `rgba(255, 253, 246, ${(s.alpha * 0.46 * eff).toFixed(3)})`);
-          fGrad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
-          ctx.fillStyle = fGrad;
-          ctx.fillRect(-s.flare, -0.75, s.flare * 2, 1.5);
-          ctx.restore();
-        }
-        ctx.restore();
-      }
     }
 
     ctx.restore();
