@@ -418,10 +418,6 @@ export class ConcertAtmosphere {
     const leftX = viewW * 0.04;
     const rightX = viewW * 0.96;
 
-    // Flowing color spectrum & sweeping stage-light pulse along the horizontal bar
-    const sweepT = 0.5 + 0.42 * Math.sin(timeSec * 0.65);
-    const sweepT2 = (timeSec * 0.14) % 1.0;
-
     const sampleSpectrumColor = (tNorm) => {
       const stops = [
         PALETTE.cyan,
@@ -433,8 +429,8 @@ export class ConcertAtmosphere {
         PALETTE.purple,
         PALETTE.cyan,
       ];
-      // Shift color phase smoothly over time so the 5-color bar flows
-      const shifted = ((tNorm - timeSec * 0.045) % 1 + 1) % 1;
+      // Continuous horizontal spectrum flow along the bar
+      const shifted = ((tNorm - timeSec * 0.09) % 1 + 1) % 1;
       const pos = shifted * (stops.length - 1);
       const idx = Math.floor(pos);
       const frac = pos - idx;
@@ -453,42 +449,28 @@ export class ConcertAtmosphere {
     ctx.lineTo(rightX, rigY);
 
     const rigGrad = ctx.createLinearGradient(leftX, 0, rightX, 0);
-    const gradSteps = 12;
+    const gradSteps = 16;
     for (let s = 0; s <= gradSteps; s++) {
       const t = s / gradSteps;
       const edgeFade = Math.pow(Math.sin(t * Math.PI), 0.75);
       const [r, g, b] = sampleSpectrumColor(t);
-      // Boost brightness slightly where the traveling sweep passes
-      const dSweep = Math.abs(t - sweepT);
-      const sweepBoost = Math.exp(-dSweep * dSweep * 45) * 0.36;
-      const alpha = Math.min(0.95, (0.48 + sweepBoost) * edgeFade * eff);
+      const alpha = Math.min(0.9, 0.56 * edgeFade * eff);
       rigGrad.addColorStop(t, `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`);
     }
 
     // Soft outer neon haze along straight overhead truss bar
-    ctx.lineWidth = 8.5;
-    ctx.globalAlpha = 0.26;
+    ctx.lineWidth = 8.0;
+    ctx.globalAlpha = 0.24;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
     // Crisp multi-color straight LED bar core
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.1;
     ctx.globalAlpha = 1.0;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
-    // Moving bright comet glare along the bar
-    const sweepX = leftX + (rightX - leftX) * sweepT;
-    const sweepGrad = ctx.createRadialGradient(sweepX, rigY, 0, sweepX, rigY, 68);
-    sweepGrad.addColorStop(0.0, `rgba(255, 255, 255, ${(0.52 * eff).toFixed(3)})`);
-    sweepGrad.addColorStop(0.35, `rgba(255, 232, 185, ${(0.18 * eff).toFixed(3)})`);
-    sweepGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = sweepGrad;
-    ctx.beginPath();
-    ctx.arc(sweepX, rigY, 68, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Individual animated multi-color truss pin-lights & chase ripple along the straight line
+    // Individual multi-color truss pin-lights riding the horizontally flowing spectrum
     for (let i = 0; i < this.rigPins.length; i++) {
       const pin = this.rigPins[i];
       const t = pin.t;
@@ -496,24 +478,15 @@ export class ConcertAtmosphere {
       const y = rigY;
 
       const edgeFade = Math.pow(Math.sin(t * Math.PI), 0.7);
-      // Dual traveling concert light waves + individual shimmer
-      const waveA = 0.5 + 0.5 * Math.sin(t * Math.PI * 6 - timeSec * 3.2);
-      const waveB = 0.5 + 0.5 * Math.sin(t * Math.PI * 10 + timeSec * 2.1);
-      const shimmer = 0.72 + 0.28 * Math.sin(timeSec * pin.freq * 2.2 + pin.phase);
-
-      // Periodic marquee runner pulse wrapping cleanly across the bar
-      const dRunner = Math.min(Math.abs(t - sweepT2), 1 - Math.abs(t - sweepT2));
-      const runnerGlow = Math.exp(-dRunner * dRunner * 180) * 0.55;
-
-      const intensityFactor = 0.36 + 0.44 * waveA + 0.20 * waveB + runnerGlow;
-      const a = Math.min(1.0, edgeFade * shimmer * intensityFactor * eff * (pin.bright ? 0.96 : 0.62));
+      const pulse = 0.78 + 0.22 * Math.sin(timeSec * pin.freq + pin.phase);
+      const a = edgeFade * pulse * eff * (pin.bright ? 0.88 : 0.48);
       if (a <= 0.01) continue;
 
       const [r, g, b] = sampleSpectrumColor(t);
-      const glowR = (pin.bright ? 15 : 6.5) * (0.85 + 0.45 * waveA + runnerGlow * 0.6);
+      const glowR = pin.bright ? 15 : 7;
       const gRad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
-      gRad.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.96).toFixed(3)})`);
-      gRad.addColorStop(0.3, `rgba(${r}, ${g}, ${b}, ${(a * 0.80).toFixed(3)})`);
+      gRad.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.95).toFixed(3)})`);
+      gRad.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${(a * 0.76).toFixed(3)})`);
       gRad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gRad;
       ctx.beginPath();
