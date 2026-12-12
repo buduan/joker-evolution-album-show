@@ -413,65 +413,56 @@ export class ConcertAtmosphere {
   }
 
   _drawOverheadRig(ctx, viewW, viewH, timeSec, eff) {
-    // Iconic curved multi-color stadium roof LED bar (青蓝 -> 紫 -> 粉 -> 橙黄 -> 白 -> 橙黄 -> 粉 -> 青蓝)
-    const arcYBase = viewH * 0.05;
-    const arcCurve = viewH * 0.044;
-    const leftX = viewW * 0.05;
-    const rightX = viewW * 0.95;
+    // Straight horizontal concert truss LED bar across the top of the stage
+    const rigY = viewH * 0.058;
+    const leftX = viewW * 0.04;
+    const rightX = viewW * 0.96;
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(leftX, arcYBase + arcCurve);
-    ctx.quadraticCurveTo(viewW * 0.5, arcYBase - arcCurve * 0.74, rightX, arcYBase + arcCurve * 0.42);
+    ctx.moveTo(leftX, rigY);
+    ctx.lineTo(rightX, rigY);
 
     const rigGrad = ctx.createLinearGradient(leftX, 0, rightX, 0);
     rigGrad.addColorStop(0.0, 'rgba(46, 224, 255, 0.0)');
-    rigGrad.addColorStop(0.10, `rgba(46, 224, 255, ${(0.52 * eff).toFixed(3)})`);
-    rigGrad.addColorStop(0.24, `rgba(174, 88, 255, ${(0.54 * eff).toFixed(3)})`);
-    rigGrad.addColorStop(0.38, `rgba(255, 94, 176, ${(0.58 * eff).toFixed(3)})`);
-    rigGrad.addColorStop(0.52, `rgba(255, 252, 245, ${(0.56 * eff).toFixed(3)})`);
-    rigGrad.addColorStop(0.66, `rgba(255, 186, 52, ${(0.64 * eff).toFixed(3)})`);
-    rigGrad.addColorStop(0.80, `rgba(255, 96, 174, ${(0.54 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.08, `rgba(46, 224, 255, ${(0.54 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.22, `rgba(174, 88, 255, ${(0.56 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.37, `rgba(255, 94, 176, ${(0.58 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.52, `rgba(255, 252, 245, ${(0.58 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.67, `rgba(255, 186, 52, ${(0.64 * eff).toFixed(3)})`);
+    rigGrad.addColorStop(0.82, `rgba(255, 96, 174, ${(0.54 * eff).toFixed(3)})`);
     rigGrad.addColorStop(0.92, `rgba(46, 224, 255, ${(0.52 * eff).toFixed(3)})`);
     rigGrad.addColorStop(1.0, 'rgba(46, 224, 255, 0.0)');
 
-    // Soft outer neon haze along curved stadium roof rim
+    // Soft outer neon haze along straight overhead truss bar
     ctx.lineWidth = 7.5;
     ctx.globalAlpha = 0.22;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
-    // Crisp multi-color LED rim core
+    // Crisp multi-color straight LED bar core
     ctx.lineWidth = 2.0;
     ctx.globalAlpha = 1.0;
     ctx.strokeStyle = rigGrad;
     ctx.stroke();
 
-    // Individual multi-color LED truss pin-lights along the quadratic curve
-    const p0x = leftX;
-    const p0y = arcYBase + arcCurve;
-    const p1x = viewW * 0.5;
-    const p1y = arcYBase - arcCurve * 0.74;
-    const p2x = rightX;
-    const p2y = arcYBase + arcCurve * 0.42;
-
+    // Individual multi-color truss pin-lights & mounted lamps along the straight line
     for (let i = 0; i < this.rigPins.length; i++) {
       const pin = this.rigPins[i];
       const t = pin.t;
-      const omt = 1 - t;
-      const x = omt * omt * p0x + 2 * omt * t * p1x + t * t * p2x;
-      const y = omt * omt * p0y + 2 * omt * t * p1y + t * t * p2y;
+      const x = leftX + (rightX - leftX) * t;
+      const y = rigY;
 
-      const edgeFade = Math.sin(t * Math.PI);
+      const edgeFade = Math.pow(Math.sin(t * Math.PI), 0.7);
       const pulse = 0.76 + 0.24 * Math.sin(timeSec * pin.freq + pin.phase);
-      const a = edgeFade * pulse * eff * (pin.bright ? 0.85 : 0.48);
+      const a = edgeFade * pulse * eff * (pin.bright ? 0.88 : 0.48);
       if (a <= 0.01) continue;
 
       const [r, g, b] = pin.color;
-      const glowR = pin.bright ? 15 : 7;
+      const glowR = pin.bright ? 16 : 7;
       const gRad = ctx.createRadialGradient(x, y, 0, x, y, glowR);
       gRad.addColorStop(0.0, `rgba(255, 255, 255, ${(a * 0.95).toFixed(3)})`);
-      gRad.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${(a * 0.75).toFixed(3)})`);
+      gRad.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${(a * 0.76).toFixed(3)})`);
       gRad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = gRad;
       ctx.beginPath();
