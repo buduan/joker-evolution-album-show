@@ -1,21 +1,22 @@
 import { ConcertAtmosphere } from './atmosphere.js';
 
 // ---------------------------------------------------------------------------
-// Curated 12-piece square gallery catalog
+// Complete 13-album studio discography of Joker Xue (薛之谦, 2006–2024)
 // ---------------------------------------------------------------------------
 const ARTWORKS = [
-  { id: '01', title: '雾中孤碑 · Mist Monolith', src: '/artworks/01.jpg' },
-  { id: '02', title: '倒置云界 · Cloud Horizon', src: '/artworks/02.jpg' },
-  { id: '03', title: '朱砂斑马 · Vermilion Zebras', src: '/artworks/03.jpg' },
-  { id: '04', title: '钴蓝雕像 · Cobalt Sculpture', src: '/artworks/04.jpg' },
-  { id: '05', title: '玄石刻痕 · Obsidian Scratches', src: '/artworks/05.jpg' },
-  { id: '06', title: '赤土浮雕 · Terracotta Relief', src: '/artworks/06.jpg' },
-  { id: '07', title: '暮林独行 · Twilight Woods', src: '/artworks/07.jpg' },
-  { id: '08', title: '象牙斜影 · Ivory Shadow', src: '/artworks/08.jpg' },
-  { id: '09', title: '靛蓝夜雨 · Indigo Rain', src: '/artworks/09.jpg' },
-  { id: '10', title: '琥珀日冕 · Amber Eclipse', src: '/artworks/10.jpg' },
-  { id: '11', title: '黑沙冰浪 · Glacial Shore', src: '/artworks/11.jpg' },
-  { id: '12', title: '绯红轻纱 · Carmine Organza', src: '/artworks/12.jpg' },
+  { id: '01', title: '2006 · 薛之谦 (Jacky)', src: '/artworks/01.jpg' },
+  { id: '02', title: '2007 · 你过得好吗', src: '/artworks/02.jpg' },
+  { id: '03', title: '2008 · 深深爱过你', src: '/artworks/03.jpg' },
+  { id: '04', title: '2009 · 未完成的歌', src: '/artworks/04.jpg' },
+  { id: '05', title: '2012 · 几个薛之谦', src: '/artworks/05.jpg' },
+  { id: '06', title: '2013 · 意外', src: '/artworks/06.jpg' },
+  { id: '07', title: '2016 · 初学者', src: '/artworks/07.jpg' },
+  { id: '08', title: '2017 · 渡 The Crossing', src: '/artworks/08.jpg' },
+  { id: '09', title: '2018 · 怪咖', src: '/artworks/09.jpg' },
+  { id: '10', title: '2019 · 尘', src: '/artworks/10.jpg' },
+  { id: '11', title: '2020 · 天外来物', src: '/artworks/11.jpg' },
+  { id: '12', title: '2022 · 无数', src: '/artworks/12.jpg' },
+  { id: '13', title: '2024 · 守村人', src: '/artworks/13.jpg' },
 ];
 
 // ---------------------------------------------------------------------------

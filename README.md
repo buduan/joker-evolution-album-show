@@ -32,7 +32,7 @@ npm run preview
 ```text
 .
 ├── index.html          # 页面入口、极简落款与参数抽屉
-├── public/artworks/    # 12 张正方形示例封面图
+├── public/artworks/    # 薛之谦历年 13 张官方录音室专辑封面（2006–2024）
 └── src/
     ├── main.js         # Canvas 2D 透视投影、双角高光、离屏合成与物理阻尼引擎
     ├── atmosphere.js   # 演唱会舞美光束、星芒射灯、金色礼花与体育场星海氛围层
